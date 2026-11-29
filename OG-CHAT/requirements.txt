@@ -1,0 +1,4 @@
+Flask>=3.0          # REST API + static frontend (also provides werkzeug, used for password hashing)
+python-dotenv>=1.0  # optional: loads .env
+sounddevice>=0.4    # optional: only for the live UDP microphone demo (needs PortAudio)
+# pytest>=8         # optional: the tests also run with plain `python -m unittest`

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OG CHAT - Sign in</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <div class="logo">OG</div>
+    <h1>OG CHAT</h1>
+    <p class="tagline">Connect. Chat. Call.</p>
+    <form id="login-form" autocomplete="on">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="20"
+             pattern="[A-Za-z0-9_]{3,20}" title="3-20 letters, digits or underscore">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128">
+      <div id="login-error" class="form-error" role="alert"></div>
+      <button id="login-submit" type="submit" class="primary-btn">Sign in</button>
+    </form>
+    <p class="switch">
+      <span id="switch-text">New here?</span>
+      <button id="switch-mode" type="button" class="link-btn">Create an account</button>
+    </p>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
