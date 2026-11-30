@@ -64,7 +64,10 @@ class OGSocket {
   connect() {
     if (this.stopped) return;
     const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-    this.ws = new WebSocket(proto + location.hostname + ':' + OG.config.ws_port);
+    // Hosted (one public port): same host as the page, path /ws. Local: separate WebSocket port.
+    const c = OG.config;
+    this.ws = new WebSocket(c.ws_path ? proto + location.host + c.ws_path
+                                      : proto + location.hostname + ':' + c.ws_port);
     this.ws.onopen = () => this._write({ id: randomId(), type: 'LOGIN', recipient: null, payload: { token: OG.getToken() } });
     this.ws.onmessage = ev => {
       let m;
