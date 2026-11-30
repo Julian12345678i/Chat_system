@@ -146,14 +146,27 @@ class WSConnection(Connection):
                 return msg_op, b"".join(chunks)
 
 
-def _handshake(sock):
-    """Read the HTTP upgrade request and answer 101. Returns True on success."""
+def read_head(sock):
+    """Read the HTTP request head (up to the blank line). Returns the bytes read, or None."""
     data = b""
     while b"\r\n\r\n" not in data:
         chunk = sock.recv(1024)
         if not chunk or len(data) > 8192:
-            return False
+            return None
         data += chunk
+    return data
+
+
+def is_websocket_upgrade(head):
+    """True if an HTTP request head asks for a WebSocket upgrade."""
+    for line in head.split(b"\r\n\r\n", 1)[0].decode("latin-1").split("\r\n")[1:]:
+        if line.lower().startswith("upgrade:") and line.split(":", 1)[1].strip().lower() == "websocket":
+            return True
+    return False
+
+
+def accept_upgrade(sock, data):
+    """Validate an already-read upgrade request and answer 101. Returns True on success."""
     lines = data.split(b"\r\n\r\n", 1)[0].decode("latin-1").split("\r\n")
     parts = lines[0].split(" ")
     headers = {}
@@ -172,6 +185,14 @@ def _handshake(sock):
     sock.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                   f"Sec-WebSocket-Accept: {accept_key(headers['sec-websocket-key'])}\r\n\r\n").encode())
     return True
+
+
+def _handshake(sock):
+    """Read the HTTP upgrade request and answer 101. Returns True on success."""
+    data = read_head(sock)
+    if data is None:
+        return False
+    return accept_upgrade(sock, data)
 
 
 class WebSocketServer(BaseTCPServer):
@@ -195,6 +216,18 @@ class WebSocketServer(BaseTCPServer):
                 return
         except OSError:
             return
+        self.serve_websocket(sock, addr)
+
+    def upgrade_and_serve(self, sock, addr, head):
+        """Used by the single-port gateway, which has already read the HTTP request head."""
+        try:
+            if not accept_upgrade(sock, head):
+                return
+        except OSError:
+            return
+        self.serve_websocket(sock, addr)
+
+    def serve_websocket(self, sock, addr):
         conn = WSConnection(sock, addr)
         self.track(conn)
         try:

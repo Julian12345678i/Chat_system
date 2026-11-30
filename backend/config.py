@@ -16,12 +16,19 @@ def _csv(name, default=""):
     return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
 
 
+# Hosting platforms such as Railway give the app ONE public port in $PORT. When that is set (or
+# OG_SINGLE_PORT=1) everything - website, REST API and WebSocket - is served on that one port by
+# backend/gateway.py. Locally nothing changes: Flask on 5000, WebSocket on 8765, TCP on 9000.
+PLATFORM_PORT = os.getenv("PORT", "")
+SINGLE_PORT = bool(PLATFORM_PORT) or os.getenv("OG_SINGLE_PORT", "0") == "1"
+
 # Network. 127.0.0.1 = this machine only. Use 0.0.0.0 to accept LAN connections.
-HOST = os.getenv("OG_HOST", "127.0.0.1")
-HTTP_PORT = int(os.getenv("OG_HTTP_PORT", "5000"))   # Flask: REST + static frontend
+HOST = os.getenv("OG_HOST", "0.0.0.0" if SINGLE_PORT else "127.0.0.1")
+HTTP_PORT = int(os.getenv("OG_HTTP_PORT", PLATFORM_PORT or "5000"))   # Flask: REST + static frontend
 WS_PORT = int(os.getenv("OG_WS_PORT", "8765"))       # WebSocket bridge (browser <-> backend)
 TCP_PORT = int(os.getenv("OG_TCP_PORT", "9000"))     # raw TCP chat server (terminal clients)
-ENABLE_TCP = os.getenv("OG_ENABLE_TCP", "1") == "1"
+# Raw TCP cannot be reached through a hosting platform's HTTP domain, so it is off in single-port mode.
+ENABLE_TCP = os.getenv("OG_ENABLE_TCP", "0" if SINGLE_PORT else "1") == "1"
 
 # Storage / auth
 DB_PATH = os.getenv("OG_DB_PATH", str(BASE_DIR / "ogchat.db"))

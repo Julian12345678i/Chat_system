@@ -5,6 +5,9 @@ Starts three servers inside one process:
     Flask      (HTTP_PORT)  REST API + the web frontend
     WebSocket  (WS_PORT)    real-time chat + call signalling for browsers
     TCP        (TCP_PORT)   raw TCP chat for terminal clients (optional)
+
+On a host with a single public port (Railway sets $PORT) a gateway serves all of it on that
+one port instead - see backend/gateway.py.
 """
 import logging
 import ssl
@@ -16,6 +19,7 @@ from backend import config
 from backend.auth import AuthError, AuthService
 from backend.chat_manager import ChatManager
 from backend.database import Database
+from backend.gateway import Gateway
 from backend.tcp_server import ChatTCPServer
 from backend.websocket_manager import WebSocketServer
 
@@ -113,8 +117,9 @@ def create_app(db_path=None):
     @app.get("/api/config")
     @require_auth
     def client_config():
-        return jsonify({"ws_port": config.WS_PORT, "iceServers": config.ice_servers(),
-                        "max_text_len": config.MAX_TEXT_LEN})
+        # Single-port hosting: the browser reuses the page's own host/port at /ws.
+        return jsonify({"ws_port": config.WS_PORT, "ws_path": "/ws" if config.SINGLE_PORT else None,
+                        "iceServers": config.ice_servers(), "max_text_len": config.MAX_TEXT_LEN})
 
     # ------------------------------------------------------------ frontend
     @app.get("/")
@@ -133,6 +138,9 @@ def create_app(db_path=None):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     app = create_app()
+    if config.SINGLE_PORT:
+        run_single_port(app)
+        return
     ssl_ctx = None
     if config.SSL_CERT and config.SSL_KEY:
         ssl_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -143,6 +151,20 @@ def main():
     scheme = "https" if ssl_ctx else "http"
     log.info("OG CHAT ready: %s://%s:%s", scheme, config.HOST, config.HTTP_PORT)
     app.run(host=config.HOST, port=config.HTTP_PORT, threaded=True, use_reloader=False, ssl_context=ssl_ctx)
+
+
+def run_single_port(app):
+    """Hosted mode: Flask listens privately on loopback; the gateway owns the public port.
+    TLS is terminated by the hosting platform, so everything here is plain HTTP/WS."""
+    from werkzeug.serving import make_server
+    flask_server = make_server("127.0.0.1", 0, app, threaded=True)      # port 0 = pick a free one
+    upstream = ("127.0.0.1", flask_server.server_port)
+    ws = WebSocketServer(app.chat, config.HOST, config.HTTP_PORT)       # not started: gateway feeds it
+    if config.ENABLE_TCP:
+        ChatTCPServer(app.chat, config.HOST, config.TCP_PORT).start()
+    Gateway(ws, upstream, config.HOST, config.HTTP_PORT).start()
+    log.info("OG CHAT ready (single-port mode) on %s:%s", config.HOST, config.HTTP_PORT)
+    flask_server.serve_forever()
 
 
 if __name__ == "__main__":
