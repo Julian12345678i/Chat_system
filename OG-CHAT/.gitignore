@@ -1,8 +1,0 @@
-__pycache__/
-*.pyc
-.env
-*.db
-*.db-journal
-.venv/
-venv/
-*.pem
