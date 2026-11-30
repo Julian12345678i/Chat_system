@@ -29,6 +29,23 @@ python -m backend.tcp_client --user terry --register        # prompts for a pass
 ```
 UDP audio lab: `python -m backend.udp_audio selftest` (no hardware) or `... duplex --listen-port 5004 --peer-port 5005` (see the file header).
 
+## Deploy online (Railway)
+The repo is Railway-ready. In the service **Settings**:
+* **Root Directory**: leave empty (repo root)
+* **Custom Start Command**: `python -m backend.main`  (the `Procfile` says the same)
+
+Railway sets `$PORT`; when it is present the app switches to **single-port mode**:
+`backend/gateway.py` listens on that one public port and sends WebSocket upgrades to the
+chat/signalling server and every other request to Flask. The browser then connects to
+`wss://<your-domain>/ws`. Raw TCP (port 9000) is disabled there because Railway only exposes web traffic.
+Locally nothing changes (Flask :5000, WebSocket :8765, TCP :9000).
+
+Recommended variables:
+* **Keep accounts across redeploys:** add a Railway *Volume* mounted at `/data` and set `OG_DB_PATH=/data/ogchat.db`
+  (without it the SQLite file is wiped on every deploy).
+* **Calls on mobile data / strict networks:** set `OG_TURN_URLS`, `OG_TURN_USERNAME`, `OG_TURN_CREDENTIAL`
+  from a TURN provider. Railway cannot relay UDP itself; WebRTC media goes peer-to-peer or through TURN.
+
 ## Architecture
 
 ```
